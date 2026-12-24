@@ -1,0 +1,6 @@
+{
+  "title": "Utah region offline map",
+  "center": [-111.89, 40.76],
+  "zoom": 7,
+  "basemap": "utah-region.pmtiles"
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play - Pi Flash Games</title>
+<style>
+  html, body { margin:0; height:100%; background:#05070d; color:#e5e7eb; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:12px; padding:8px 12px; background:#0b1220; flex-wrap:wrap; }
+  header a, header button { color:#38bdf8; text-decoration:none; font-weight:600; background:none; border:0; font: inherit; cursor:pointer; }
+  header h1 { font-size:1.05rem; margin:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #stage { flex:1; position:relative; min-height: 300px; }
+  #stage ruffle-player, #stage ruffle-embed, #stage ruffle-object { width:100%; height:100%; display:block; }
+  #note { padding: 6px 12px; color:#9ca3af; font-size:.85rem; background:#0b1220; }
+  #err { padding: 20px; }
+  .touch button { background:#1e293b; color:#e5e7eb; border:1px solid #475569; border-radius:8px; padding: 8px 16px; font-size: 1.2rem; margin: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">&larr; Game library</a>
+  <h1 id="title">Loading...</h1>
+  <span class="touch" id="touchKeys" hidden><button data-k="ArrowLeft" aria-label="Left">&#9664;</button><button data-k=" " aria-label="Space">Space</button><button data-k="ArrowRight" aria-label="Right">&#9654;</button></span>
+  <button id="fs">Full screen</button>
+</header>
+<div id="stage"></div>
+<div id="note">Click the game once so it receives keyboard input. Flash games play with Ruffle.</div>
+<script>
+  window.RufflePlayer = window.RufflePlayer || {};
+  window.RufflePlayer.config = {
+    publicPath: "/ruffle/",
+    autoplay: "on",
+    unmuteOverlay: "hidden",
+    letterbox: "on",
+    warnOnUnsupportedContent: false,
+    contextMenu: "rightClickOnly"
+  };
+</script>
+<script src="/ruffle/ruffle.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var game = params.get("game") || "";
+  var stage = document.getElementById("stage");
+  if (!/\.swf$/i.test(game) || game.indexOf("/") >= 0 || game.indexOf("\\") >= 0) {
+    stage.innerHTML = '<div id="err">No game chosen. <a href="/" style="color:#38bdf8">Back to the library</a></div>';
+    return;
+  }
+  var title = game.replace(/\.swf$/i, "").replace(/_/g, " ");
+  document.getElementById("title").textContent = title;
+  document.title = title + " - Pi Flash Games";
+  var player = null;
+  function start() {
+    var ruffle = window.RufflePlayer.newest();
+    player = ruffle.createPlayer();
+    stage.appendChild(player);
+    player.load({ url: "/games/" + encodeURIComponent(game), allowScriptAccess: false }).then(function () {
+      document.body.dataset.loaded = "1";
+      try { player.focus(); } catch (e) {}
+    }).catch(function (e) {
+      document.body.dataset.loaded = "error";
+      stage.innerHTML = '<div id="err">Could not load this Flash file. ' + String(e) + '</div>';
+    });
+  }
+  if (window.RufflePlayer.newest) start(); else window.addEventListener("load", start);
+
+  document.getElementById("fs").onclick = function () {
+    var el = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+  };
+
+  // Touch buttons send arrow / space keys to the Flash game (for Pi Paddle and similar games).
+  if (game.toLowerCase() === "pi-paddle.swf" || "ontouchstart" in window) document.getElementById("touchKeys").hidden = false;
+  var codes = { "ArrowLeft": 37, "ArrowRight": 39, " ": 32 };
+  function key(type, k) {
+    var target = (player && (player.shadowRoot && player.shadowRoot.activeElement)) || player || window;
+    var ev = new KeyboardEvent(type, { key: k, code: k === " " ? "Space" : k, keyCode: codes[k], which: codes[k], bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    window.dispatchEvent(ev);
+  }
+  document.querySelectorAll("#touchKeys button").forEach(function (b) {
+    var k = b.dataset.k;
+    var timer = null;
+    function down(e) { e.preventDefault(); key("keydown", k); if (k !== " ") { clearInterval(timer); timer = setInterval(function () { key("keydown", k); }, 60); } }
+    function up(e) { e.preventDefault(); clearInterval(timer); key("keyup", k); }
+    b.addEventListener("pointerdown", down);
+    b.addEventListener("pointerup", up);
+    b.addEventListener("pointerleave", up);
+  });
+})();
+</script>
+</body>
+</html>

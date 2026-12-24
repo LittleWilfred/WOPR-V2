@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline map</title>
+  <link rel="stylesheet" href="maplibre-gl.css">
+  <style>
+    html, body, #map { margin: 0; height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #panel {
+      position: absolute; top: 10px; left: 10px; z-index: 5;
+      width: min(360px, calc(100vw - 80px));
+      background: rgba(255,255,255,0.96); border-radius: 8px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.3); padding: 8px;
+    }
+    #searchrow { display: flex; gap: 6px; }
+    #q {
+      flex: 1; font-size: 16px; padding: 8px 10px; border: 1px solid #999;
+      border-radius: 6px; min-width: 0;
+    }
+    #clear, #gobtn {
+      font-size: 14px; padding: 6px 10px; border: 1px solid #999; border-radius: 6px;
+      background: #f3f3f3; cursor: pointer;
+    }
+    #results { list-style: none; margin: 6px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+    #results li { padding: 7px 8px; border-top: 1px solid #e3e3e3; cursor: pointer; }
+    #results li:hover, #results li.active { background: #e8f0fe; }
+    #results .nm { font-weight: 600; }
+    #results .dt { color: #555; font-size: 13px; }
+    #results .kd {
+      display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: .03em;
+      color: #fff; background: #607080; border-radius: 4px; padding: 1px 5px; margin-right: 6px;
+    }
+    .kd.address { background: #b45309; } .kd.place { background: #1d4ed8; }
+    .kd.landmark { background: #047857; } .kd.road, .kd.trail { background: #6d28d9; }
+    .kd.water { background: #0369a1; }
+    #layers { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center; }
+    #layers button {
+      font-size: 13px; padding: 5px 9px; border: 1px solid #888; background: #f7f7f7;
+      border-radius: 6px; cursor: pointer;
+    }
+    #layers button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    #layers label { font-size: 13px; margin-left: 4px; user-select: none; }
+    #status { font-size: 12px; color: #555; margin-top: 4px; }
+    #elev {
+      position: absolute; left: 10px; bottom: 24px; z-index: 5; background: rgba(255,255,255,0.9);
+      padding: 3px 7px; border-radius: 5px; font-size: 12px; display: none;
+    }
+    .marker-pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; background: #dc2626;
+      transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <div id="searchrow">
+      <input id="q" type="search" placeholder="Search address, town, landmark, road..." autocomplete="off" aria-label="Search">
+      <button id="gobtn" type="button">Go</button>
+    </div>
+    <ul id="results"></ul>
+    <div id="layers">
+      <button type="button" data-mode="streets">Streets</button>
+      <button type="button" data-mode="terrain">Terrain</button>
+      <button type="button" data-mode="offroad">Off-road</button>
+      <label><input type="checkbox" id="hs"> Hillshade</label>
+      <label><input type="checkbox" id="ct"> Contours</label>
+      <label><input type="checkbox" id="trailsToggle"> Trails</label>
+    </div>
+    <div id="status"></div>
+  </div>
+  <div id="elev"></div>
+
+  <script src="maplibre-gl.js"></script>
+  <script src="pmtiles.js"></script>
+  <script src="basemaps.js"></script>
+  <script src="maplibre-contour.js"></script>
+  <script>
+    const protocol = new pmtiles.Protocol();
+    maplibregl.addProtocol("pmtiles", protocol.tile);
+    const base = location.href.replace(/[^/]*$/, "");
+    const statusEl = document.getElementById("status");
+    let terrainAvailable = false;
+    let MAP_CFG = {
+      title: "Utah region offline map",
+      center: [-111.89, 40.76],
+      zoom: 7,
+      basemap: "utah-region.pmtiles"
+    };
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", base + "map-config.json", false);
+      xhr.send();
+      if (xhr.status === 200) MAP_CFG = Object.assign(MAP_CFG, JSON.parse(xhr.responseText));
+    } catch (e) {}
+    document.title = MAP_CFG.title;
+
+    // Elevation tiles are Terrarium-encoded 512 px WebP, served by the map server at /terrain/z/x/y.webp
+    let demSource = null;
+    if (window.mlcontour) {
+      demSource = new mlcontour.DemSource({
+        url: base + "terrain/{z}/{x}/{y}.webp",
+        encoding: "terrarium",
+        maxzoom: 10,
+        worker: true,
+        cacheSize: 200
+      });
+      demSource.setupMaplibre(maplibregl);
+    }
+
+    const sources = {
+      protomaps: {
+        type: "vector",
+        url: "pmtiles://" + base + MAP_CFG.basemap,
+        attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
+      }
+    };
+    if (demSource) {
+      sources.terrain = {
+        type: "raster-dem",
+        tiles: [demSource.sharedDemProtocolUrl],
+        encoding: "terrarium",
+        tileSize: 512,
+        maxzoom: 10,
+        attribution: '<a href="https://mapterhorn.com/attribution">&copy; Mapterhorn</a>'
+      };
+      sources.contours = {
+        type: "vector",
+        tiles: [demSource.contourProtocolUrl({
+          multiplier: 3.28084, // feet
+          thresholds: {
+            6: [1000, 5000],
+            8: [500, 2000],
+            9: [200, 1000],
+            10: [100, 500],
+            11: [40, 200],
+            12: [40, 200],
+            14: [20, 100]
+          },
+          contourLayer: "contours",
+          elevationKey: "ele",
+          levelKey: "level"
+        })],
+        maxzoom: 15
+      };
+    }
+
+    const layers = basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" });
+    // Insert hillshade and contours above the land/water fills but below roads and labels.
+    let insertAt = layers.findIndex(l => /^roads_/.test(l.id) && !/tunnel/.test(l.id));
+    if (insertAt < 0) insertAt = layers.length;
+    const extra = [];
+    if (demSource) {
+      extra.push({
+        id: "hillshade", type: "hillshade", source: "terrain",
+        layout: { visibility: "none" },
+        paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#4a3b2a" }
+      });
+      extra.push({
+        id: "contour-lines", type: "line", source: "contours", "source-layer": "contours",
+        layout: { visibility: "none" },
+        paint: {
+          "line-color": ["match", ["get", "level"], 1, "rgba(130, 80, 30, 0.85)", "rgba(150, 100, 50, 0.55)"],
+          "line-width": ["match", ["get", "level"], 1, 1.3, 0.6]
+        }
+      });
+    }
+    // Off-road: dirt tracks, 4x4 roads and trails highlighted, shown from zoom 9 instead of 14.
+    extra.push({
+      id: "offroad-tracks-casing", type: "line", source: "protomaps", "source-layer": "roads",
+      minzoom: 9,
+      filter: ["all", ["==", ["geometry-type"], "LineString"],
+               ["in", ["get", "kind_detail"], ["literal", ["track", "path", "bridleway"]]]],
+      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#ffffff",
+        "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 9, 2.2, 13, 4, 16, 7]
+      }
+    });
+    extra.push({
+      id: "offroad-tracks", type: "line", source: "protomaps", "source-layer": "roads",
+      minzoom: 9,
+      filter: ["all", ["==", ["geometry-type"], "LineString"],
+               ["in", ["get", "kind_detail"], ["literal", ["track", "path", "bridleway"]]]],
+      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["match", ["get", "kind"], "path", "#1f7a1f", "#b91c1c"],
+        "line-dasharray": ["literal", [2, 1.2]],
+        "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 9, 1.1, 13, 2.2, 16, 4]
+      }
+    });
+    layers.splice(insertAt, 0, ...extra);
+    if (demSource) {
+      const roadIdx = layers.findIndex(l => l.id === "offroad-tracks");
+      layers.push({
+        id: "contour-labels", type: "symbol", source: "contours", "source-layer": "contours",
+        filter: [">", ["get", "level"], 0],
+        layout: {
+          visibility: "none",
+          "symbol-placement": "line", "text-size": 11,
+          "text-field": ["concat", ["number-format", ["get", "ele"], {}], " ft"],
+          "text-font": ["Noto Sans Medium"]
+        },
+        paint: { "text-color": "#6b4423", "text-halo-color": "#ffffff", "text-halo-width": 1.2 }
+      });
+    }
+
+    const map = new maplibregl.Map({
+      container: "map",
+      center: MAP_CFG.center,
+      zoom: MAP_CFG.zoom || 7,
+      maxZoom: 18,
+      style: {
+        version: 8,
+        glyphs: base + "fonts/{fontstack}/{range}.pbf",
+        sprite: base + "sprites/light",
+        sources: sources,
+        layers: layers
+      }
+    });
+    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-right");
+    window.__map = map;
+
+    const errors = [];
+    map.on("error", (e) => {
+      const msg = (e && e.error && (e.error.message || String(e.error))) || "map error";
+      errors.push(msg);
+      window.__mapErrors = errors;
+    });
+
+    // ---------- layers ----------
+    const hsBox = document.getElementById("hs");
+    const ctBox = document.getElementById("ct");
+    const trailsBox = document.getElementById("trailsToggle");
+    const modeButtons = Array.from(document.querySelectorAll("#layers button"));
+
+    function setVis(id, on) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    }
+    function applyLayers() {
+      setVis("hillshade", hsBox.checked);
+      setVis("contour-lines", ctBox.checked);
+      setVis("contour-labels", ctBox.checked);
+      setVis("offroad-tracks", trailsBox.checked);
+      setVis("offroad-tracks-casing", trailsBox.checked);
+      document.getElementById("elev").style.display = hsBox.checked || ctBox.checked ? "block" : "none";
+    }
+    function setMode(mode) {
+      hsBox.checked = mode !== "streets";
+      ctBox.checked = mode !== "streets";
+      trailsBox.checked = mode === "offroad";
+      modeButtons.forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+      applyLayers();
+      try { localStorage.setItem("mapMode", mode); } catch (e) {}
+    }
+    modeButtons.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+    [hsBox, ctBox, trailsBox].forEach(c => c.addEventListener("change", () => {
+      modeButtons.forEach(b => b.classList.remove("on"));
+      applyLayers();
+    }));
+
+    map.on("load", () => {
+      let mode = "streets";
+      try { mode = localStorage.getItem("mapMode") || "streets"; } catch (e) {}
+      const want = new URLSearchParams(location.search).get("mode");
+      if (want) mode = want;
+      if (!demSource) mode = "streets";
+      setMode(mode);
+      document.title = MAP_CFG.title;
+      window.__loaded = true;
+    });
+
+    fetch(base + "api/status").then(r => r.json()).then(s => {
+      terrainAvailable = !!s.terrain && !!demSource;
+      const notes = [];
+      if (!s.search) notes.push("Search index not installed.");
+      if (!terrainAvailable) {
+        notes.push("Terrain data not installed.");
+        [hsBox, ctBox].forEach(c => { c.disabled = true; });
+        modeButtons.forEach(b => { if (b.dataset.mode !== "streets") b.disabled = true; });
+      }
+      statusEl.textContent = notes.join(" ");
+    }).catch(() => { statusEl.textContent = "Map server not responding to search."; });
+
+    // ---------- elevation readout ----------
+    const elevEl = document.getElementById("elev");
+    const demCache = new Map();
+    function loadDem(z, x, y) {
+      const key = z + "/" + x + "/" + y;
+      if (!demCache.has(key)) {
+        const p = fetch(base + "terrain/" + key + ".webp").then(r => {
+          if (!r.ok) throw new Error("no tile");
+          return r.blob();
+        }).then(b => createImageBitmap(b)).then(img => {
+          const c = document.createElement("canvas");
+          c.width = img.width; c.height = img.height;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          return { w: img.width, h: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
+        }).catch(() => null);
+        demCache.set(key, p);
+        if (demCache.size > 60) demCache.delete(demCache.keys().next().value);
+      }
+      return demCache.get(key);
+    }
+    async function elevationAt(lon, lat) {
+      for (let z = 10; z >= 4; z--) {
+        const n = Math.pow(2, z);
+        const fx = (lon + 180) / 360 * n;
+        const fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+        const x = Math.floor(fx), y = Math.floor(fy);
+        const tile = await loadDem(z, x, y);
+        if (!tile) continue;
+        const px = Math.min(tile.w - 1, Math.floor((fx - x) * tile.w));
+        const py = Math.min(tile.h - 1, Math.floor((fy - y) * tile.h));
+        const i = (py * tile.w + px) * 4;
+        return tile.data[i] * 256 + tile.data[i + 1] + tile.data[i + 2] / 256 - 32768;
+      }
+      return null;
+    }
+    let elevSeq = 0;
+    map.on("mousemove", (e) => {
+      if (elevEl.style.display === "none") return;
+      const my = ++elevSeq;
+      elevationAt(e.lngLat.lng, e.lngLat.lat).then(v => {
+        if (my !== elevSeq || v === null) return;
+        elevEl.textContent = "Elevation: " + Math.round(v * 3.28084).toLocaleString() + " ft (" + Math.round(v).toLocaleString() + " m)";
+      });
+    });
+    map.on("click", (e) => {
+      if (elevEl.style.display === "none") return;
+      elevationAt(e.lngLat.lng, e.lngLat.lat).then(v => {
+        if (v === null) return;
+        new maplibregl.Popup().setLngLat(e.lngLat)
+          .setHTML("<b>" + Math.round(v * 3.28084).toLocaleString() + " ft</b> (" + Math.round(v).toLocaleString() + " m)<br>" +
+                   e.lngLat.lat.toFixed(5) + ", " + e.lngLat.lng.toFixed(5))
+          .addTo(map);
+      });
+    });
+
+    // ---------- search ----------
+    const qEl = document.getElementById("q");
+    const resEl = document.getElementById("results");
+    let marker = null;
+    let timer = null;
+    let current = [];
+    let activeIdx = -1;
+    let seq = 0;
+
+    const KIND_LABEL = { address: "Address", place: "Town", landmark: "Place", road: "Road",
+                         trail: "Trail", water: "Water", coordinates: "Lat/Lon" };
+    const ZOOM = { address: 17, place: 12, landmark: 15, road: 14, trail: 14, water: 12, coordinates: 14 };
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function render(results, message) {
+      current = results;
+      activeIdx = -1;
+      if (!results.length) {
+        resEl.innerHTML = message ? '<li class="dt">' + esc(message) + "</li>" : "";
+        return;
+      }
+      resEl.innerHTML = results.map((r, i) =>
+        '<li data-i="' + i + '"><span class="kd ' + esc(r.kind) + '">' + esc(KIND_LABEL[r.kind] || r.kind) + '</span>' +
+        '<span class="nm">' + esc(r.name) + '</span>' +
+        (r.detail ? ' <span class="dt">' + esc(r.detail) + "</span>" : "") + "</li>").join("");
+    }
+
+    function choose(i) {
+      const r = current[i];
+      if (!r) return;
+      if (marker) marker.remove();
+      const pin = document.createElement("div");
+      pin.className = "marker-pin";
+      marker = new maplibregl.Marker({ element: pin, anchor: "bottom" })
+        .setLngLat([r.lon, r.lat])
+        .setPopup(new maplibregl.Popup({ offset: 24 }).setHTML("<b>" + esc(r.name) + "</b><br>" + esc(r.detail || "")))
+        .addTo(map);
+      marker.togglePopup();
+      map.flyTo({ center: [r.lon, r.lat], zoom: Math.max(map.getZoom(), ZOOM[r.kind] || 13) });
+      resEl.innerHTML = "";
+    }
+
+    function doSearch() {
+      const q = qEl.value.trim();
+      if (q.length < 2) { render([]); return; }
+      const my = ++seq;
+      const c = map.getCenter();
+      fetch(base + "api/search?q=" + encodeURIComponent(q) + "&lon=" + c.lng.toFixed(4) + "&lat=" + c.lat.toFixed(4))
+        .then(r => r.json())
+        .then(d => {
+          if (my !== seq) return;
+          if (d.error && !(d.results && d.results.length)) { render([], "Search is not available: " + d.error); return; }
+          render(d.results || [], "No matches found.");
+        })
+        .catch(() => { if (my === seq) render([], "Search failed. Is the map server running?"); });
+    }
+
+    qEl.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(doSearch, 200); });
+    qEl.addEventListener("keydown", (e) => {
+      const items = resEl.querySelectorAll("li[data-i]");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!items.length) return;
+        e.preventDefault();
+        activeIdx += (e.key === "ArrowDown" ? 1 : -1);
+        if (activeIdx < 0) activeIdx = items.length - 1;
+        if (activeIdx >= items.length) activeIdx = 0;
+        items.forEach((li, i) => li.classList.toggle("active", i === activeIdx));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (activeIdx >= 0) choose(activeIdx);
+        else if (current.length) choose(0);
+        else doSearch();
+      } else if (e.key === "Escape") {
+        resEl.innerHTML = "";
+      }
+    });
+    document.getElementById("gobtn").addEventListener("click", () => {
+      if (current.length) choose(activeIdx >= 0 ? activeIdx : 0); else doSearch();
+    });
+    resEl.addEventListener("click", (e) => {
+      const li = e.target.closest("li[data-i]");
+      if (li) choose(parseInt(li.dataset.i, 10));
+    });
+  </script>
+</body>
+</html>

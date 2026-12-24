@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pi Flash Games</title>
+<style>
+  :root { --bg:#0b1020; --panel:#161f36; --text:#e5e7eb; --muted:#9ca3af; --accent:#f97316; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: radial-gradient(1200px 600px at 10% -10%, #1e3a8a55, transparent), radial-gradient(900px 500px at 110% 10%, #f9731633, transparent), var(--bg); min-height:100vh; }
+  header { padding: 22px 18px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { margin:0; font-size: 1.9rem; }
+  header p { color: var(--muted); margin: 6px 0 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 10px 18px 30px; }
+  h2 { font-size: 1.1rem; margin: 22px 0 10px; color:#fde68a; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  a.card { display:block; text-decoration:none; color: inherit; background: var(--panel); border:1px solid #24304d; border-radius: 14px; padding: 16px; transition: transform .12s, border-color .12s; }
+  a.card:hover, a.card:focus { transform: translateY(-2px); border-color: var(--accent); }
+  .icon { font-size: 2.4rem; line-height: 1; }
+  .name { font-weight: 700; font-size: 1.1rem; margin-top: 8px; word-break: break-word; }
+  .meta { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+  .tag { display:inline-block; font-size:.72rem; padding:2px 8px; border-radius:999px; background:#334155; margin-top:8px; }
+  .tag.flash { background:#7c2d12; color:#fed7aa; }
+  .tag.html { background:#14532d; color:#bbf7d0; }
+  .panel { background: var(--panel); border:1px solid #24304d; border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+  .panel code { background:#0b1020; padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; word-break: break-all; }
+  button, .btn { font: inherit; border-radius: 8px; border: 1px solid #475569; background:#334155; color: var(--text); padding: 8px 12px; cursor: pointer; }
+  .drop { border: 2px dashed #475569; border-radius: 12px; padding: 16px; text-align:center; margin-top: 10px; }
+  .drop.over { border-color: var(--accent); background: #f9731611; }
+  #uploadMsg { margin-top: 8px; color: #fde68a; min-height: 1.2em; }
+  ul { margin: 6px 0 0 18px; padding: 0; } li { margin: 3px 0; }
+  footer { color: var(--muted); font-size: .82rem; max-width: 1100px; margin: 0 auto; padding: 0 18px 24px; }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#127918; Pi Flash Games</h1>
+  <p>Games you can play in a web browser from any device on your home network.</p>
+</header>
+<main>
+  <h2>Built in</h2>
+  <div class="grid" id="builtin">
+    <a class="card" href="/chess">
+      <div class="icon">&#9812;</div>
+      <div class="name">Chess</div>
+      <div class="meta">Play the computer, two players on one device, or two devices over your network with a game code.</div>
+      <span class="tag html">HTML5 / JavaScript game (not Flash)</span>
+    </a>
+    <a class="card" href="/play?game=pi-paddle.swf" id="paddleCard">
+      <div class="icon">&#127955;</div>
+      <div class="name">Pi Paddle</div>
+      <div class="meta">Catch the falling block with the paddle. Arrow keys, A/D, mouse, or drag on a touch screen.</div>
+      <span class="tag flash">Flash (SWF), played with Ruffle</span>
+    </a>
+  </div>
+
+  <h2>Your Flash games (<span id="count">0</span>)</h2>
+  <div class="grid" id="games"></div>
+  <p class="empty" id="empty">No Flash files added yet. Add some below.</p>
+
+  <h2>Add Flash games</h2>
+  <div class="panel">
+    <p>Put <b>.swf</b> files that you own or that are free to share into this folder on the Pi:</p>
+    <p><code id="folder">/srv/flash-games/games</code></p>
+    <ul>
+      <li>From the Pi's desktop or a terminal: copy the files into that folder.</li>
+      <li>From Windows, if the <b>flashgames</b> network share was set up, open <code id="share">\\&lt;pi-ip&gt;\flashgames</code> in File Explorer and drag the files in.</li>
+      <li>Or upload from this page:</li>
+    </ul>
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept=".swf" multiple hidden>
+      <button id="pick">Choose .swf files</button> or drag .swf files here
+      <div id="uploadMsg"></div>
+    </div>
+    <p class="meta">The list updates by itself every few seconds. Please only add games you have the right to use.</p>
+  </div>
+</main>
+<footer>
+  Flash games are played with Ruffle, the open-source Flash Player emulator (MIT / Apache-2.0), stored on this Pi so it works without internet.
+  Pi Paddle and Chess were written for this Pi (CC0).
+</footer>
+<script>
+(function () {
+  var gamesEl = document.getElementById("games");
+  var last = "";
+  function pretty(file) { return file.replace(/\.swf$/i, "").replace(/[_]+/g, " "); }
+  function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function load() {
+    fetch("/api/games", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById("folder").textContent = d.folder;
+      var games = d.games.filter(function (g) { return g.file.toLowerCase() !== "pi-paddle.swf"; });
+      var key = JSON.stringify(games);
+      if (key === last) return;
+      last = key;
+      document.getElementById("count").textContent = games.length;
+      document.getElementById("empty").style.display = games.length ? "none" : "";
+      gamesEl.innerHTML = "";
+      games.forEach(function (g) {
+        var a = document.createElement("a");
+        a.className = "card";
+        a.href = "/play?game=" + encodeURIComponent(g.file);
+        var icon = document.createElement("div"); icon.className = "icon"; icon.textContent = "\u26A1";
+        var name = document.createElement("div"); name.className = "name"; name.textContent = pretty(g.file);
+        var meta = document.createElement("div"); meta.className = "meta"; meta.textContent = size(g.size);
+        var tag = document.createElement("span"); tag.className = "tag flash"; tag.textContent = "Flash (SWF), played with Ruffle";
+        a.appendChild(icon); a.appendChild(name); a.appendChild(meta); a.appendChild(tag);
+        gamesEl.appendChild(a);
+      });
+    }).catch(function () {});
+  }
+  document.getElementById("share").textContent = "\\\\" + location.hostname + "\\flashgames";
+  load();
+  setInterval(load, 4000);
+
+  var drop = document.getElementById("drop"), file = document.getElementById("file"), msg = document.getElementById("uploadMsg");
+  document.getElementById("pick").onclick = function () { file.click(); };
+  file.onchange = function () { upload(file.files); file.value = ""; };
+  ["dragenter", "dragover"].forEach(function (e) { drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (e) { drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (ev) { upload(ev.dataTransfer.files); });
+  function upload(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var done = 0, errors = [];
+    msg.textContent = "Uploading...";
+    (function next() {
+      if (!list.length) { msg.textContent = done + " file(s) added." + (errors.length ? " " + errors.join(" ") : ""); last = ""; load(); return; }
+      var f = list.shift();
+      fetch("/api/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.ok) done++; else errors.push(f.name + ": " + j.error);
+        next();
+      }).catch(function () { errors.push(f.name + ": upload failed."); next(); });
+    })();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>WOPR</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{
+  --accent:#38bdf8;
+  --fg:#f8fafc; --muted:rgba(248,250,252,.72);
+  --card:rgba(15,23,42,.55); --card-border:rgba(255,255,255,.14);
+  --panel:rgba(15,23,42,.92); --input:rgba(255,255,255,.08); --input-border:rgba(255,255,255,.18);
+  --radius:22px;
+}
+body.theme-dark{ --card:rgba(15,23,42,.88); --card-border:rgba(255,255,255,.08); }
+body.theme-light{
+  --fg:#0f172a; --muted:rgba(15,23,42,.68);
+  --card:rgba(255,255,255,.82); --card-border:rgba(15,23,42,.10);
+  --panel:#ffffff; --input:rgba(15,23,42,.05); --input-border:rgba(15,23,42,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--fg); background:#0b1020; min-height:100vh; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+#bg,#bgdim{position:fixed;inset:-30px;z-index:-2;background-size:cover;background-position:center;transition:background .3s}
+#bgdim{z-index:-1;inset:0;background:#000;opacity:.3;pointer-events:none}
+
+/* Built-in wallpapers (pure CSS, works offline) */
+.wp-aurora{background:
+  radial-gradient(at 15% 20%, #22d3ee 0, transparent 45%),
+  radial-gradient(at 85% 15%, #a855f7 0, transparent 45%),
+  radial-gradient(at 70% 85%, #ec4899 0, transparent 45%),
+  radial-gradient(at 20% 90%, #3b82f6 0, transparent 45%),
+  linear-gradient(135deg,#0f172a,#1e1b4b)}
+.wp-sunset{background:
+  radial-gradient(at 80% 10%, #fde68a 0, transparent 40%),
+  radial-gradient(at 20% 80%, #f97316 0, transparent 50%),
+  linear-gradient(160deg,#7c2d12 0%,#be185d 45%,#4c1d95 100%)}
+.wp-ocean{background:
+  radial-gradient(at 30% 30%, #0ea5e9 0, transparent 50%),
+  radial-gradient(at 80% 70%, #14b8a6 0, transparent 45%),
+  linear-gradient(180deg,#082f49,#0c4a6e 60%,#042f2e)}
+.wp-forest{background:
+  radial-gradient(at 20% 20%, #4ade80 0, transparent 40%),
+  radial-gradient(at 85% 80%, #065f46 0, transparent 55%),
+  linear-gradient(150deg,#052e16,#14532d 50%,#1c1917)}
+.wp-midnight{background:
+  radial-gradient(at 50% 0%, #1e3a8a 0, transparent 60%),
+  radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 60% 20%, #fff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 80% 60%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 35% 75%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 10% 85%, #fff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 90% 15%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 50% 50%, #fff 50%, transparent 51%),
+  linear-gradient(180deg,#020617,#0f172a)}
+.wp-slate{background:
+  linear-gradient(135deg, rgba(255,255,255,.05) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.05) 50%, rgba(255,255,255,.05) 75%, transparent 75%),
+  linear-gradient(160deg,#1f2937,#111827 60%,#030712);
+  background-size:40px 40px, auto}
+.wp-light{background:
+  radial-gradient(at 15% 15%, #bae6fd 0, transparent 50%),
+  radial-gradient(at 85% 25%, #fbcfe8 0, transparent 45%),
+  radial-gradient(at 50% 95%, #bbf7d0 0, transparent 50%),
+  linear-gradient(135deg,#f8fafc,#e2e8f0)}
+
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+.brand h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:-.02em;font-weight:750;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.brand p{margin:6px 0 0;color:var(--muted);font-size:clamp(14px,2vw,17px)}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.clock{text-align:right;line-height:1.15;margin-right:6px}
+.clock .t{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+.clock .d{font-size:13px;color:var(--muted)}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--card-border);background:var(--card);color:var(--fg);
+  padding:9px 14px;border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .12s, background .15s}
+button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button.primary{background:var(--accent);border-color:transparent;color:#06121f;font-weight:650}
+button.danger{color:#fecaca;border-color:rgba(248,113,113,.4)}
+body.theme-light button.danger{color:#b91c1c}
+button.small{padding:5px 9px;border-radius:9px;font-size:13px}
+button:disabled{opacity:.4;cursor:default;transform:none}
+
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.grid.cols-1{grid-template-columns:repeat(1,1fr)}
+.grid.cols-2{grid-template-columns:repeat(2,1fr)}
+.grid.cols-3{grid-template-columns:repeat(3,1fr)}
+.grid.cols-4{grid-template-columns:repeat(4,1fr)}
+.grid.cols-5{grid-template-columns:repeat(5,1fr)}
+.grid.cols-6{grid-template-columns:repeat(6,1fr)}
+@media (max-width:640px){
+  .grid,.grid.cols-3,.grid.cols-4,.grid.cols-5,.grid.cols-6{grid-template-columns:repeat(2,1fr);gap:12px}
+  .grid.cols-1{grid-template-columns:1fr}
+  .wrap{padding:20px 14px 50px}
+}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:160px;padding:18px;
+  border-radius:var(--radius);background:var(--card);border:1px solid var(--card-border);color:var(--fg);text-decoration:none;
+  backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
+  box-shadow:0 10px 30px rgba(0,0,0,.18);overflow:hidden;transition:transform .15s, box-shadow .15s}
+.tile::before{content:"";position:absolute;inset:0;background:linear-gradient(140deg,var(--tile,#3b82f6),transparent 60%);opacity:.22;pointer-events:none}
+.tile:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(0,0,0,.28)}
+.tile.large{min-height:210px}
+.tile .icon{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:30px;background:var(--tile,#3b82f6);
+  box-shadow:0 6px 18px color-mix(in srgb, var(--tile,#3b82f6) 45%, transparent);position:relative}
+.tile.large .icon{width:68px;height:68px;font-size:38px}
+.tile .name{font-size:20px;font-weight:700;margin-top:14px;position:relative}
+.tile .desc{font-size:13.5px;color:var(--muted);margin-top:3px;position:relative}
+.tile .url{font-size:12px;color:var(--muted);margin-top:10px;position:relative;word-break:break-all;opacity:.85}
+.status{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 3px rgba(148,163,184,.2)}
+.dot.up{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.22)}
+.dot.down{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.22)}
+.empty{padding:40px;text-align:center;color:var(--muted);border:1px dashed var(--card-border);border-radius:var(--radius)}
+
+section.help{margin-top:40px}
+section.help h2{font-size:20px;margin:0 0 12px}
+details.guide{background:var(--card);border:1px solid var(--card-border);border-radius:16px;margin-bottom:10px;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+details.guide summary{cursor:pointer;padding:14px 16px;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.guide summary::-webkit-details-marker{display:none}
+details.guide summary::after{content:"▾";opacity:.6}
+details.guide[open] summary::after{content:"▴"}
+.guide .body{padding:0 16px 16px}
+.note{font-size:13px;color:var(--muted);margin:0 0 10px}
+pre.cmd{margin:0;padding:14px;border-radius:12px;background:rgba(0,0,0,.45);color:#e2e8f0;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  white-space:pre-wrap;word-break:break-word;overflow:auto}
+body.theme-light pre.cmd{background:#0f172a}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.copyrow{display:flex;justify-content:flex-end;margin-top:8px}
+
+footer{margin-top:40px;text-align:center;color:var(--muted);font-size:12.5px}
+
+/* Settings drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.overlay.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--panel);color:var(--fg);z-index:21;
+  transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-10px 0 40px rgba(0,0,0,.35)}
+body.theme-light .drawer{color:#0f172a}
+.drawer.open{transform:translateX(0)}
+.drawer header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--input-border)}
+.drawer header h2{margin:0;font-size:19px}
+.tabs{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;border-bottom:1px solid var(--input-border)}
+.tabs button{white-space:nowrap;padding:7px 12px;font-size:14px}
+.tabs button.active{background:var(--accent);color:#06121f;border-color:transparent;font-weight:650}
+.drawer .content{flex:1;overflow:auto;padding:16px 18px 20px}
+.drawer footer{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--input-border);margin:0}
+.pane{display:none}.pane.active{display:block}
+label.f{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+input[type=text],input[type=number],input[type=url],select,textarea{
+  width:100%;font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--input-border);border-radius:10px;padding:9px 11px}
+body.theme-light input,body.theme-light select,body.theme-light textarea{color:#0f172a}
+select option{color:#0f172a}
+textarea{min-height:150px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+input[type=color]{width:48px;height:36px;border:1px solid var(--input-border);border-radius:9px;background:transparent;padding:2px;cursor:pointer}
+input[type=range]{width:100%}
+.check{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:15px}
+.check input{width:18px;height:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--input-border);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--input)}
+.card .head{display:flex;align-items:center;gap:8px}
+.card .head .ic{font-size:22px;width:32px;text-align:center}
+.card .head .nm{flex:1;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .edit{margin-top:10px;border-top:1px solid var(--input-border);padding-top:4px}
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:420px){.walls{grid-template-columns:repeat(3,1fr)}}
+.wall{position:relative;aspect-ratio:16/10;border-radius:12px;border:2px solid transparent;cursor:pointer;overflow:hidden;background-size:cover;background-position:center;padding:0}
+.wall span{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:3px 5px;background:rgba(0,0,0,.45);color:#fff;text-align:center}
+.wall.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent)}
+.wall .del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;padding:0;font-size:12px;background:rgba(0,0,0,.6);color:#fff;border:none;display:grid;place-items:center}
+.msg{font-size:13.5px;min-height:18px}
+.msg.err{color:#f87171}.msg.ok{color:#4ade80}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#f8fafc;padding:10px 16px;border-radius:12px;
+  opacity:0;transition:.2s;z-index:40;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body class="theme-glass">
+<div id="bg" class="wp-aurora"></div>
+<div id="bgdim"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1 id="title">WOPR</h1>
+      <p id="subtitle"></p>
+    </div>
+    <div class="tools">
+      <div class="clock" id="clock"><div class="t" id="clockT"></div><div class="d" id="clockD"></div></div>
+      <button id="editBtn" type="button" aria-label="Customize dashboard">✏️ Customize</button>
+    </div>
+  </header>
+
+  <main id="grid" class="grid" aria-label="App links"></main>
+
+  <section class="help" id="help">
+    <h2>🛠️ Troubleshooting</h2>
+    <p class="note">Run these commands in a terminal on the Raspberry Pi (or over SSH). This page only shows them; it never runs commands itself.</p>
+    <div id="guides"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" aria-label="Customize" aria-hidden="true">
+  <header>
+    <h2>Customize</h2>
+    <button type="button" id="closeBtn" class="small">✕ Close</button>
+  </header>
+  <div class="tabs" id="tabs">
+    <button type="button" data-pane="general" class="active">General</button>
+    <button type="button" data-pane="links">Links</button>
+    <button type="button" data-pane="look">Look</button>
+    <button type="button" data-pane="wallpaper">Wallpaper</button>
+    <button type="button" data-pane="help">Troubleshooting</button>
+  </div>
+  <div class="content">
+    <div class="pane active" data-pane="general">
+      <label class="f" for="fTitle">Dashboard title</label>
+      <input type="text" id="fTitle" maxlength="80">
+      <label class="f" for="fSubtitle">Subtitle</label>
+      <input type="text" id="fSubtitle" maxlength="160">
+      <div style="margin-top:12px">
+        <label class="check"><input type="checkbox" id="fClock"> Show clock and date</label>
+        <label class="check"><input type="checkbox" id="fStatus"> Show online/offline dots on tiles</label>
+        <label class="check"><input type="checkbox" id="fNewTab"> Open links in a new tab</label>
+        <label class="check"><input type="checkbox" id="fHelp"> Show the troubleshooting section</label>
+      </div>
+      <p class="note" style="margin-top:14px">Changes are saved on the Raspberry Pi, so every phone and computer on your network sees the same dashboard.</p>
+    </div>
+
+    <div class="pane" data-pane="links">
+      <div id="linkList"></div>
+      <button type="button" id="addLink">＋ Add link</button>
+      <p class="note" style="margin-top:12px">“Same address as this dashboard” builds the link from whatever address you used to open this page, plus the port. That way it works from any device.</p>
+    </div>
+
+    <div class="pane" data-pane="look">
+      <label class="f" for="fTheme">Tile style</label>
+      <select id="fTheme">
+        <option value="glass">Glass (see-through)</option>
+        <option value="dark">Dark (solid)</option>
+        <option value="light">Light</option>
+      </select>
+      <label class="f">Accent color</label>
+      <div class="row"><input type="color" id="fAccent"><span class="note" id="fAccentVal"></span></div>
+      <div class="two">
+        <div>
+          <label class="f" for="fTileSize">Tile size</label>
+          <select id="fTileSize"><option value="normal">Normal</option><option value="large">Large</option></select>
+        </div>
+        <div>
+          <label class="f" for="fCols">Columns</label>
+          <select id="fCols">
+            <option value="0">Auto</option><option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" data-pane="wallpaper">
+      <label class="f">Built-in backgrounds</label>
+      <div class="walls" id="builtinWalls"></div>
+      <label class="f">Your uploaded images</label>
+      <div class="walls" id="uploadedWalls"></div>
+      <p class="note hidden" id="noUploads">No uploaded images yet.</p>
+      <div class="row" style="margin-top:10px">
+        <label class="btn" for="fUpload" style="display:inline-block;padding:9px 14px;border-radius:12px;border:1px solid var(--input-border);cursor:pointer">⬆️ Upload image</label>
+        <input type="file" id="fUpload" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden">
+        <button type="button" id="useBuiltin">Use a built-in background</button>
+      </div>
+      <p class="note" id="uploadNote">JPG, PNG, GIF, or WebP, up to 8 MB. Uploaded images are stored on the Pi and shown on every device.</p>
+      <div class="msg" id="uploadMsg"></div>
+      <label class="f">Solid color (used by the “Solid color” background)</label>
+      <div class="row"><input type="color" id="fBgColor"></div>
+      <label class="f" for="fDim">Darken background: <span id="fDimVal"></span></label>
+      <input type="range" id="fDim" min="0" max="90" step="5">
+      <label class="f" for="fBlur">Blur background: <span id="fBlurVal"></span></label>
+      <input type="range" id="fBlur" min="0" max="20" step="1">
+    </div>
+
+    <div class="pane" data-pane="help">
+      <div id="guideList"></div>
+      <button type="button" id="addGuide">＋ Add guide</button>
+      <p class="note" style="margin-top:12px">Guides are plain text for reading and copying. The dashboard never runs commands.</p>
+    </div>
+  </div>
+  <footer>
+    <button type="button" id="resetBtn" class="danger small">Reset to defaults</button>
+    <div class="row">
+      <span class="msg" id="saveMsg"></span>
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="button" id="saveBtn" class="primary">Save</button>
+    </div>
+  </footer>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var cfg = null, defaults = null, wallpapers = [], draft = null, statusMap = {};
+var BUILTIN = [
+  ["aurora","Aurora"],["sunset","Sunset"],["ocean","Ocean"],["forest","Forest"],
+  ["midnight","Midnight"],["slate","Slate"],["light","Light"],["solid","Solid color"]
+];
+var $ = function(id){ return document.getElementById(id); };
+
+function api(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({"X-Dashboard":"1"}, opts.headers || {});
+  return fetch(path, opts).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if(!r.ok){ throw new Error(j.error || ("Request failed (" + r.status + ")")); }
+      return j;
+    });
+  });
+}
+function toast(t){ var el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(function(){el.classList.remove("show");},2200); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function uid(p){ return p + Math.random().toString(36).slice(2,10); }
+
+function hostForUrl(){
+  var h = location.hostname || "localhost";
+  if(h.indexOf(":") >= 0 && h.charAt(0) !== "["){ h = "[" + h + "]"; }
+  return h;
+}
+function linkHref(l){
+  if(l.mode === "url"){ return l.url; }
+  var p = l.path || "/";
+  if(p.charAt(0) !== "/"){ p = "/" + p; }
+  return "http://" + hostForUrl() + ":" + l.port + p;
+}
+
+// ---------------- render ----------------
+function applyBackground(c){
+  var bg = $("bg"), b = c.background || {};
+  bg.className = ""; bg.style.backgroundImage = ""; bg.style.background = "";
+  bg.style.filter = b.blur ? "blur(" + b.blur + "px)" : "";
+  if(b.type === "upload" && b.file){
+    bg.style.backgroundImage = 'url("/wallpapers/' + encodeURIComponent(b.file) + '")';
+  } else if(b.id === "solid"){
+    bg.style.background = b.color || "#0f172a";
+  } else {
+    bg.classList.add("wp-" + (b.id || "aurora"));
+  }
+  $("bgdim").style.opacity = (b.dim || 0) / 100;
+}
+function render(c){
+  document.title = c.title || "WOPR";
+  $("title").textContent = c.title || "";
+  $("subtitle").textContent = c.subtitle || "";
+  $("subtitle").classList.toggle("hidden", !c.subtitle);
+  document.body.className = "theme-" + ((c.theme && c.theme.name) || "glass");
+  document.documentElement.style.setProperty("--accent", (c.theme && c.theme.accent) || "#38bdf8");
+  applyBackground(c);
+  $("clock").classList.toggle("hidden", !c.showClock);
+
+  var grid = $("grid"); grid.innerHTML = "";
+  grid.className = "grid" + (c.theme && c.theme.columns ? " cols-" + c.theme.columns : "");
+  if(!c.links || !c.links.length){
+    var e = document.createElement("div"); e.className="empty"; e.style.gridColumn="1/-1";
+    e.textContent = "No links yet. Click Customize to add some."; grid.appendChild(e);
+  }
+  (c.links || []).forEach(function(l){
+    var a = document.createElement("a");
+    a.className = "tile" + (c.theme && c.theme.tileSize === "large" ? " large" : "");
+    a.href = linkHref(l);
+    a.dataset.id = l.id;
+    if(c.newTab){ a.target = "_blank"; a.rel = "noopener"; }
+    a.style.setProperty("--tile", l.color || "#3b82f6");
+    var ic = document.createElement("div"); ic.className="icon"; ic.textContent = l.icon || "🔗";
+    var txt = document.createElement("div");
+    var nm = document.createElement("div"); nm.className="name"; nm.textContent = l.name;
+    var ds = document.createElement("div"); ds.className="desc"; ds.textContent = l.description || "";
+    var ur = document.createElement("div"); ur.className="url"; ur.textContent = linkHref(l).replace(/^https?:\/\//, "");
+    txt.appendChild(nm); txt.appendChild(ds); txt.appendChild(ur);
+    a.appendChild(ic); a.appendChild(txt);
+    if(c.showStatus && l.statusPort){
+      var st = document.createElement("div"); st.className="status";
+      var dot = document.createElement("span"); dot.className="dot"; dot.dataset.port = l.statusPort;
+      var lab = document.createElement("span"); lab.className="stlab";
+      st.appendChild(dot); st.appendChild(lab); a.appendChild(st);
+    }
+    grid.appendChild(a);
+  });
+  applyStatus();
+
+  var help = $("help");
+  help.classList.toggle("hidden", !c.showTroubleshooting);
+  var gl = $("guides"); gl.innerHTML = "";
+  (c.guides || []).forEach(function(g){
+    var d = document.createElement("details"); d.className="guide";
+    var s = document.createElement("summary"); s.textContent = g.title;
+    var body = document.createElement("div"); body.className="body";
+    var pre = document.createElement("pre"); pre.className="cmd"; pre.textContent = g.text || "";
+    var cr = document.createElement("div"); cr.className="copyrow";
+    var cb = document.createElement("button"); cb.type="button"; cb.className="small"; cb.textContent="Copy";
+    cb.addEventListener("click", function(){ copyText(g.text || ""); });
+    cr.appendChild(cb);
+    body.appendChild(pre); body.appendChild(cr);
+    d.appendChild(s); d.appendChild(body); gl.appendChild(d);
+  });
+  $("footer").textContent = "WOPR dashboard · served from " + location.host;
+}
+function copyText(t){
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(t).then(function(){ toast("Copied"); }, function(){ fallbackCopy(t); });
+  } else { fallbackCopy(t); }
+}
+function fallbackCopy(t){
+  var ta = document.createElement("textarea"); ta.value = t; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); toast("Copied"); } catch(e){ toast("Select the text and copy it"); }
+  document.body.removeChild(ta);
+}
+function applyStatus(){
+  document.querySelectorAll(".dot[data-port]").forEach(function(dot){
+    var v = statusMap[dot.dataset.port];
+    dot.classList.remove("up","down");
+    var lab = dot.parentNode.querySelector(".stlab");
+    if(v === true){ dot.classList.add("up"); lab.textContent = "Online"; }
+    else if(v === false){ dot.classList.add("down"); lab.textContent = "Offline"; }
+    else { lab.textContent = ""; }
+  });
+}
+function refreshStatus(){
+  if(!cfg || !cfg.showStatus){ return; }
+  fetch("/api/status").then(function(r){ return r.json(); }).then(function(j){ statusMap = j.status || {}; applyStatus(); }).catch(function(){});
+}
+function tick(){
+  var n = new Date();
+  $("clockT").textContent = n.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  $("clockD").textContent = n.toLocaleDateString([], {weekday:"long", month:"long", day:"numeric"});
+}
+setInterval(tick, 1000); tick();
+
+function load(){
+  return api("/api/config").then(function(j){
+    cfg = j.config; wallpapers = j.wallpapers || [];
+    render(cfg); refreshStatus();
+  }).catch(function(e){ toast("Could not load settings: " + e.message); });
+}
+setInterval(refreshStatus, 20000);
+
+// ---------------- editor ----------------
+function openEditor(){
+  draft = clone(cfg);
+  fillEditor();
+  $("saveMsg").textContent = "";
+  $("drawer").classList.add("open"); $("overlay").classList.add("open");
+  $("drawer").setAttribute("aria-hidden","false");
+}
+function closeEditor(){
+  draft = null;
+  $("drawer").classList.remove("open"); $("overlay").classList.remove("open");
+  $("drawer").setAttribute("aria-hidden","true");
+  render(cfg);
+}
+function preview(){ if(draft){ render(draft); } }
+
+function fillEditor(){
+  var d = draft;
+  $("fTitle").value = d.title || ""; $("fSubtitle").value = d.subtitle || "";
+  $("fClock").checked = !!d.showClock; $("fStatus").checked = !!d.showStatus;
+  $("fNewTab").checked = !!d.newTab; $("fHelp").checked = !!d.showTroubleshooting;
+  d.theme = d.theme || {}; d.background = d.background || {};
+  $("fTheme").value = d.theme.name || "glass"; $("fAccent").value = d.theme.accent || "#38bdf8";
+  $("fAccentVal").textContent = d.theme.accent || "";
+  $("fTileSize").value = d.theme.tileSize || "normal"; $("fCols").value = String(d.theme.columns || 0);
+  $("fBgColor").value = d.background.color || "#0f172a";
+  $("fDim").value = d.background.dim || 0; $("fDimVal").textContent = (d.background.dim || 0) + "%";
+  $("fBlur").value = d.background.blur || 0; $("fBlurVal").textContent = (d.background.blur || 0) + "px";
+  renderLinks(); renderWalls(); renderGuides();
+}
+function bindGeneral(){
+  function upd(){
+    draft.title = $("fTitle").value; draft.subtitle = $("fSubtitle").value;
+    draft.showClock = $("fClock").checked; draft.showStatus = $("fStatus").checked;
+    draft.newTab = $("fNewTab").checked; draft.showTroubleshooting = $("fHelp").checked;
+    preview();
+  }
+  ["fTitle","fSubtitle"].forEach(function(id){ $(id).addEventListener("input", upd); });
+  ["fClock","fStatus","fNewTab","fHelp"].forEach(function(id){ $(id).addEventListener("change", upd); });
+  $("fTheme").addEventListener("change", function(){ draft.theme.name = this.value; preview(); });
+  $("fAccent").addEventListener("input", function(){ draft.theme.accent = this.value; $("fAccentVal").textContent = this.value; preview(); });
+  $("fTileSize").addEventListener("change", function(){ draft.theme.tileSize = this.value; preview(); });
+  $("fCols").addEventListener("change", function(){ draft.theme.columns = parseInt(this.value,10) || 0; preview(); });
+  $("fBgColor").addEventListener("input", function(){
+    draft.background.color = this.value;
+    if(draft.background.type !== "builtin" || draft.background.id !== "solid"){ draft.background.type = "builtin"; draft.background.id = "solid"; draft.background.file = ""; }
+    renderWalls(); preview();
+  });
+  $("fDim").addEventListener("input", function(){ draft.background.dim = parseInt(this.value,10); $("fDimVal").textContent = this.value + "%"; preview(); });
+  $("fBlur").addEventListener("input", function(){ draft.background.blur = parseInt(this.value,10); $("fBlurVal").textContent = this.value + "px"; preview(); });
+}
+
+function move(arr, i, dir){ var j = i + dir; if(j < 0 || j >= arr.length){ return; } var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+
+function field(labelText, el){
+  var w = document.createElement("div");
+  var l = document.createElement("label"); l.className = "f"; l.textContent = labelText;
+  w.appendChild(l); w.appendChild(el); return w;
+}
+function renderLinks(){
+  var box = $("linkList"); box.innerHTML = "";
+  (draft.links || []).forEach(function(l, i){
+    var card = document.createElement("div"); card.className = "card"; card.dataset.id = l.id;
+    var head = document.createElement("div"); head.className = "head";
+    var ic = document.createElement("span"); ic.className="ic"; ic.textContent = l.icon || "🔗";
+    var nm = document.createElement("span"); nm.className="nm"; nm.textContent = l.name || "(unnamed)";
+    var up = document.createElement("button"); up.type="button"; up.className="small"; up.textContent="↑"; up.title="Move up"; up.disabled = i === 0;
+    var dn = document.createElement("button"); dn.type="button"; dn.className="small"; dn.textContent="↓"; dn.title="Move down"; dn.disabled = i === draft.links.length - 1;
+    var ed = document.createElement("button"); ed.type="button"; ed.className="small"; ed.textContent="Edit";
+    var rm = document.createElement("button"); rm.type="button"; rm.className="small danger"; rm.textContent="Remove";
+    up.addEventListener("click", function(){ move(draft.links, i, -1); renderLinks(); preview(); });
+    dn.addEventListener("click", function(){ move(draft.links, i, 1); renderLinks(); preview(); });
+    rm.addEventListener("click", function(){ if(confirm('Remove "' + l.name + '"?')){ draft.links.splice(i, 1); renderLinks(); preview(); } });
+    head.appendChild(ic); head.appendChild(nm); head.appendChild(up); head.appendChild(dn); head.appendChild(ed); head.appendChild(rm);
+    card.appendChild(head);
+
+    var edit = document.createElement("div"); edit.className = "edit" + (l._open ? "" : " hidden");
+    ed.addEventListener("click", function(){ l._open = !l._open; edit.classList.toggle("hidden", !l._open); });
+
+    var inName = document.createElement("input"); inName.type="text"; inName.maxLength=60; inName.value = l.name || ""; inName.className="lnk-name";
+    inName.addEventListener("input", function(){ l.name = this.value; nm.textContent = this.value || "(unnamed)"; preview(); });
+    var inDesc = document.createElement("input"); inDesc.type="text"; inDesc.maxLength=120; inDesc.value = l.description || "";
+    inDesc.addEventListener("input", function(){ l.description = this.value; preview(); });
+    var two = document.createElement("div"); two.className="two";
+    var inIcon = document.createElement("input"); inIcon.type="text"; inIcon.maxLength=8; inIcon.value = l.icon || "";
+    inIcon.addEventListener("input", function(){ l.icon = this.value; ic.textContent = this.value || "🔗"; preview(); });
+    var inColor = document.createElement("input"); inColor.type="color"; inColor.value = l.color || "#3b82f6";
+    inColor.addEventListener("input", function(){ l.color = this.value; preview(); });
+    two.appendChild(field("Icon (emoji)", inIcon)); two.appendChild(field("Color", inColor));
+
+    var selMode = document.createElement("select");
+    [["port","Same address as this dashboard + port"],["url","Full web address"]].forEach(function(o){
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; selMode.appendChild(op);
+    });
+    selMode.value = l.mode || "port";
+    var portWrap = document.createElement("div"); portWrap.className="two";
+    var inPort = document.createElement("input"); inPort.type="number"; inPort.min=1; inPort.max=65535; inPort.value = l.port || 80; inPort.className="lnk-port";
+    inPort.addEventListener("input", function(){ var v = parseInt(this.value,10); if(v){ l.port = v; if(l.mode !== "url"){ l.statusPort = v; } preview(); } });
+    var inPath = document.createElement("input"); inPath.type="text"; inPath.value = l.path || "/";
+    inPath.addEventListener("input", function(){ l.path = this.value || "/"; preview(); });
+    portWrap.appendChild(field("Port", inPort)); portWrap.appendChild(field("Path", inPath));
+    var urlWrap = field("Web address (starts with http:// or https://)", (function(){
+      var u = document.createElement("input"); u.type="url"; u.value = l.url || ""; u.placeholder = "http://pi.local:8080"; u.className="lnk-url";
+      u.addEventListener("input", function(){ l.url = this.value.trim(); preview(); });
+      return u;
+    })());
+    var stWrap = field("Status dot checks this port on the Pi (blank = no dot)", (function(){
+      var s = document.createElement("input"); s.type="number"; s.min=1; s.max=65535; s.value = l.statusPort || "";
+      s.addEventListener("input", function(){ var v = parseInt(this.value,10); l.statusPort = v ? v : null; preview(); });
+      return s;
+    })());
+    function modeVis(){ var m = selMode.value === "url"; urlWrap.classList.toggle("hidden", !m); portWrap.classList.toggle("hidden", m); }
+    selMode.addEventListener("change", function(){ l.mode = this.value; if(l.mode === "port"){ l.statusPort = l.port; } modeVis(); preview(); });
+    modeVis();
+
+    edit.appendChild(field("Name", inName)); edit.appendChild(field("Description", inDesc)); edit.appendChild(two);
+    edit.appendChild(field("Link type", selMode)); edit.appendChild(portWrap); edit.appendChild(urlWrap); edit.appendChild(stWrap);
+    card.appendChild(edit);
+    box.appendChild(card);
+  });
+}
+
+function renderWalls(){
+  var b = draft.background || {};
+  var bw = $("builtinWalls"); bw.innerHTML = "";
+  BUILTIN.forEach(function(w){
+    var el = document.createElement("button"); el.type="button"; el.className = "wall" + (b.type === "builtin" && b.id === w[0] ? " sel" : "");
+    el.dataset.wp = w[0];
+    if(w[0] === "solid"){ el.style.background = b.color || "#0f172a"; } else { el.classList.add("wp-" + w[0]); }
+    var s = document.createElement("span"); s.textContent = w[1]; el.appendChild(s);
+    el.addEventListener("click", function(){ draft.background.type = "builtin"; draft.background.id = w[0]; draft.background.file = ""; renderWalls(); preview(); });
+    bw.appendChild(el);
+  });
+  var uw = $("uploadedWalls"); uw.innerHTML = "";
+  $("noUploads").classList.toggle("hidden", wallpapers.length > 0);
+  wallpapers.forEach(function(f){
+    var el = document.createElement("button"); el.type="button"; el.className = "wall" + (b.type === "upload" && b.file === f ? " sel" : "");
+    el.dataset.file = f;
+    el.style.backgroundImage = 'url("/wallpapers/' + encodeURIComponent(f) + '")';
+    el.addEventListener("click", function(){ draft.background.type = "upload"; draft.background.file = f; draft.background.id = ""; renderWalls(); preview(); });
+    var del = document.createElement("span"); del.className="del"; del.textContent="✕"; del.title="Delete this image";
+    del.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if(!confirm("Delete this uploaded wallpaper from the Pi?")){ return; }
+      api("/api/wallpaper/delete", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({file:f})})
+        .then(function(j){
+          wallpapers = j.wallpapers || [];
+          if(draft.background.type === "upload" && draft.background.file === f){ draft.background = clone(j.config.background); }
+          if(cfg.background && cfg.background.type === "upload" && cfg.background.file === f){ cfg.background = clone(j.config.background); }
+          renderWalls(); preview(); toast("Wallpaper deleted");
+        }).catch(function(e){ toast(e.message); });
+    });
+    el.appendChild(del);
+    uw.appendChild(el);
+  });
+}
+
+function renderGuides(){
+  var box = $("guideList"); box.innerHTML = "";
+  (draft.guides || []).forEach(function(g, i){
+    var card = document.createElement("div"); card.className="card";
+    var t = document.createElement("input"); t.type="text"; t.maxLength=80; t.value = g.title || ""; t.className="guide-title";
+    t.addEventListener("input", function(){ g.title = this.value; preview(); });
+    var ta = document.createElement("textarea"); ta.value = g.text || ""; ta.className="guide-text";
+    ta.addEventListener("input", function(){ g.text = this.value; preview(); });
+    var ctl = document.createElement("div"); ctl.className="row"; ctl.style.marginTop="8px"; ctl.style.justifyContent="flex-end";
+    var up = document.createElement("button"); up.type="button"; up.className="small"; up.textContent="↑"; up.disabled = i === 0;
+    var dn = document.createElement("button"); dn.type="button"; dn.className="small"; dn.textContent="↓"; dn.disabled = i === draft.guides.length - 1;
+    var rm = document.createElement("button"); rm.type="button"; rm.className="small danger"; rm.textContent="Remove";
+    up.addEventListener("click", function(){ move(draft.guides, i, -1); renderGuides(); preview(); });
+    dn.addEventListener("click", function(){ move(draft.guides, i, 1); renderGuides(); preview(); });
+    rm.addEventListener("click", function(){ if(confirm("Remove this guide?")){ draft.guides.splice(i,1); renderGuides(); preview(); } });
+    ctl.appendChild(up); ctl.appendChild(dn); ctl.appendChild(rm);
+    card.appendChild(field("Guide title", t)); card.appendChild(field("Guide text", ta)); card.appendChild(ctl);
+    box.appendChild(card);
+  });
+}
+
+function cleanDraft(d){
+  var c = clone(d);
+  (c.links || []).forEach(function(l){ delete l._open; if(l.statusPort === "" || l.statusPort === 0){ l.statusPort = null; } });
+  return c;
+}
+
+function init(){
+  bindGeneral();
+  $("editBtn").addEventListener("click", openEditor);
+  $("closeBtn").addEventListener("click", closeEditor);
+  $("cancelBtn").addEventListener("click", closeEditor);
+  $("overlay").addEventListener("click", closeEditor);
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && draft){ closeEditor(); } });
+  $("tabs").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-pane]"); if(!b){ return; }
+    $("tabs").querySelectorAll("button").forEach(function(x){ x.classList.toggle("active", x === b); });
+    document.querySelectorAll(".drawer .pane").forEach(function(p){ p.classList.toggle("active", p.dataset.pane === b.dataset.pane); });
+  });
+  $("addLink").addEventListener("click", function(){
+    draft.links = draft.links || [];
+    draft.links.push({id: uid("l"), name:"New link", description:"", icon:"🔗", color:"#3b82f6", mode:"port", port:80, path:"/", url:"", statusPort:null, _open:true});
+    renderLinks(); preview();
+  });
+  $("addGuide").addEventListener("click", function(){
+    draft.guides = draft.guides || [];
+    draft.guides.push({id: uid("g"), title:"New guide", text:""});
+    renderGuides(); preview();
+  });
+  $("useBuiltin").addEventListener("click", function(){
+    var id = (draft.background.type === "builtin" && draft.background.id) ? draft.background.id : "aurora";
+    draft.background.type = "builtin"; draft.background.id = id; draft.background.file = "";
+    renderWalls(); preview(); toast("Using built-in background: " + id);
+  });
+  $("fUpload").addEventListener("change", function(){
+    var f = this.files && this.files[0]; this.value = "";
+    if(!f){ return; }
+    var msg = $("uploadMsg"); msg.className = "msg";
+    if(f.size > 8 * 1024 * 1024){ msg.className = "msg err"; msg.textContent = "That image is larger than 8 MB."; return; }
+    msg.textContent = "Uploading…";
+    api("/api/wallpaper", {method:"POST", headers:{"Content-Type": f.type || "application/octet-stream"}, body: f})
+      .then(function(j){
+        wallpapers = j.wallpapers || [];
+        draft.background.type = "upload"; draft.background.file = j.file; draft.background.id = "";
+        msg.className = "msg ok"; msg.textContent = "Uploaded. Click Save to use it on every device.";
+        renderWalls(); preview();
+      }).catch(function(e){ msg.className = "msg err"; msg.textContent = e.message; });
+  });
+  $("saveBtn").addEventListener("click", function(){
+    var msg = $("saveMsg"); msg.className = "msg"; msg.textContent = "Saving…";
+    api("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(cleanDraft(draft))})
+      .then(function(j){ cfg = j.config; closeEditor(); refreshStatus(); toast("Saved on the Pi"); })
+      .catch(function(e){ msg.className = "msg err"; msg.textContent = e.message; });
+  });
+  $("resetBtn").addEventListener("click", function(){
+    if(!confirm("Reset the title, links, look, wallpaper choice, and troubleshooting text to the defaults? Uploaded images are kept.")){ return; }
+    api("/api/reset", {method:"POST"}).then(function(j){ cfg = j.config; closeEditor(); refreshStatus(); toast("Reset to defaults"); })
+      .catch(function(e){ toast(e.message); });
+  });
+  load();
+}
+init();
+})();
+</script>
+</body>
+</html>
