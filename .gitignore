@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.idea/
+.vscode/
+
+# Local secrets and runtime files (never commit)
+.env
+.env.*
+*.pem
+*.key
+open-webui-secret
+qbittorrent-login.txt
+**/credentials*
+**/*secret*
+
+# Downloaded or generated install artifacts
+*.zim
+*.zim.sha256
+*.pmtiles
+*.sqlite
+*.sqlite.tmp
+apps/flash-games/ruffle/
+/tmp-wopr/
+
+# Logs
+*.log

@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chess - Pi Flash Games</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --light:#e8d3a8; --dark:#a9744a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 14px; background:#0b1220; border-bottom:1px solid #1e293b; flex-wrap:wrap; }
+  header a { color:var(--accent); text-decoration:none; font-weight:600; }
+  header h1 { font-size:1.2rem; margin:0; }
+  .tag { font-size:.75rem; padding:2px 8px; border-radius:999px; background:#334155; color:#cbd5e1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px; display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+  .boardwrap { flex: 1 1 320px; max-width: min(92vw, 640px); }
+  #board { display:grid; grid-template-columns: repeat(8, 1fr); width:100%; aspect-ratio: 1 / 1; border:3px solid #334155; border-radius:6px; overflow:hidden; touch-action: manipulation; user-select:none; -webkit-user-select:none; }
+  .sq { position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
+  .sq.sel::after, .sq.last::after { content:""; position:absolute; inset:0; background: rgba(250, 204, 21, .45); }
+  .sq.sel::after { background: rgba(56, 189, 248, .55); }
+  .sq.check::after { content:""; position:absolute; inset:0; background: rgba(239, 68, 68, .6); }
+  .pc { font-size: min(10.5vw, 72px); line-height:1; position:relative; z-index:1; pointer-events:none; }
+  .pc.w { color:#fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+  .pc.b { color:#111; text-shadow: 0 0 1px #fff; }
+  .dot { position:absolute; width:28%; height:28%; border-radius:50%; background: rgba(15, 23, 42, .35); z-index:2; pointer-events:none; }
+  .ring { position:absolute; inset:6%; border-radius:50%; border: 4px solid rgba(15, 23, 42, .35); z-index:2; pointer-events:none; }
+  .coord { position:absolute; font-size: 10px; color: rgba(0,0,0,.55); z-index:1; pointer-events:none; }
+  .coord.r { bottom:1px; right:2px; } .coord.f { top:1px; left:2px; }
+  .side { flex: 1 1 260px; max-width: 420px; display:flex; flex-direction:column; gap:10px; }
+  .card { background: var(--panel); border-radius: 10px; padding: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 1rem; }
+  button, select { font: inherit; border-radius: 8px; border: 1px solid #475569; background:#334155; color: var(--text); padding: 8px 12px; cursor: pointer; }
+  button.primary { background: #0284c7; border-color: #0284c7; }
+  button:disabled { opacity:.5; cursor: default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=text] { font: inherit; font-size: 1.3rem; letter-spacing: .2em; text-transform: uppercase; width: 7em; padding: 6px 8px; border-radius: 8px; border:1px solid #475569; background:#0f172a; color: var(--text); text-align:center; }
+  #status { font-weight: 600; min-height: 1.4em; }
+  #msg { color: #facc15; min-height: 1.2em; font-size: .95rem; }
+  .code { font-size: 2rem; letter-spacing: .3em; font-weight: 700; color: #facc15; }
+  #moves { max-height: 180px; overflow:auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem; columns: 2; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .hidden { display:none !important; }
+  .promo { position: fixed; inset: 0; background: rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index: 10; }
+  .promo div { background: var(--panel); padding: 16px; border-radius: 12px; display:flex; gap: 10px; }
+  .promo button { font-size: 2.4rem; padding: 6px 12px; }
+  label { display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">&larr; Game library</a>
+  <h1>&#9812; Chess</h1>
+  <span class="tag">HTML5 / JavaScript game (not Flash)</span>
+</header>
+<main>
+  <div class="boardwrap">
+    <div id="board" aria-label="Chess board"></div>
+  </div>
+  <div class="side">
+    <div class="card" id="menu">
+      <h2>Choose a game</h2>
+      <div class="row" style="margin-bottom:8px">
+        <label>Play as
+          <select id="colorChoice"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select>
+        </label>
+        <label>Computer
+          <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnComputer">Play vs computer</button>
+        <button id="btnLocal">Two players, this device</button>
+      </div>
+      <hr style="border-color:#334155; margin:12px 0">
+      <div class="row">
+        <button id="btnCreate">Create LAN game</button>
+        <input type="text" id="joinCode" maxlength="4" placeholder="CODE" aria-label="Game code">
+        <button id="btnJoin">Join</button>
+      </div>
+      <p class="muted">LAN game: one person taps <b>Create LAN game</b> and shares the 4-letter code. The other opens this same page on their own device and enters the code.</p>
+    </div>
+
+    <div class="card">
+      <div id="status">Pick a game to start.</div>
+      <div id="msg"></div>
+      <div id="lanInfo" class="hidden">
+        <div class="muted">Game code (tell the other player):</div>
+        <div class="code" id="lanCode"></div>
+        <div class="muted" id="lanLink"></div>
+        <div id="youAre" class="muted"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnUndo">Undo</button>
+        <button id="btnFlip">Flip board</button>
+        <button id="btnDraw" class="hidden">Offer draw</button>
+        <button id="btnResign" class="hidden">Resign</button>
+        <button id="btnRematch" class="hidden">Rematch</button>
+        <button id="btnNew">New game menu</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Moves</h2>
+      <div id="moves"></div>
+    </div>
+  </div>
+</main>
+<div class="promo hidden" id="promo"><div>
+  <button data-p="q">&#9819;</button><button data-p="r">&#9820;</button><button data-p="b">&#9821;</button><button data-p="n">&#9822;</button>
+</div></div>
+<script src="/chess/chess.js"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.PiChess;
+  var GLYPH = { k:"\u265A", q:"\u265B", r:"\u265C", b:"\u265D", n:"\u265E", p:"\u265F" };
+  var $ = function (id) { return document.getElementById(id); };
+  var boardEl = $("board");
+
+  var mode = null;            // 'computer' | 'local' | 'lan'
+  var state = C.parseFen(C.START);
+  var history = [];           // previous states
+  var sans = [];
+  var selected = -1;
+  var flipped = false;
+  var humanColor = "w";
+  var level = 2;
+  var lastMove = null;
+  var thinking = false;
+  var lan = { code: "", token: "", you: null, version: 0, blackJoined: false, result: null, drawOffer: null, timer: null };
+  var promoPending = null;
+
+  function myTurn() {
+    if (gameOverText()) return false;
+    if (mode === "computer") return state.turn === humanColor && !thinking;
+    if (mode === "local") return true;
+    if (mode === "lan") return lan.you && lan.you === state.turn && lan.blackJoined;
+    return false;
+  }
+  function gameOverText() {
+    if (mode === "lan" && lan.result) return lan.result;
+    var st = C.status(state);
+    return st.over ? st.result : null;
+  }
+
+  function render() {
+    boardEl.innerHTML = "";
+    var legal = selected >= 0 ? C.legalMoves(state).filter(function (m) { return m.from === selected; }) : [];
+    var st = C.status(state);
+    var ksq = -1;
+    if (st.check) for (var k = 0; k < 64; k++) { var p = state.board[k]; if (p && p.toLowerCase() === "k" && C.colorOf(p) === state.turn) ksq = k; }
+    for (var n = 0; n < 64; n++) {
+      var i = flipped ? 63 - n : n;
+      var sq = document.createElement("div");
+      var dark = ((i >> 3) + (i & 7)) % 2 === 1;
+      sq.className = "sq " + (dark ? "d" : "l");
+      sq.dataset.sq = i;
+      if (selected === i) sq.classList.add("sel");
+      else if (lastMove && (lastMove.from === i || lastMove.to === i)) sq.classList.add("last");
+      if (ksq === i) sq.classList.add("check");
+      var piece = state.board[i];
+      if (piece) {
+        var span = document.createElement("span");
+        span.className = "pc " + C.colorOf(piece);
+        span.textContent = GLYPH[piece.toLowerCase()];
+        sq.appendChild(span);
+      }
+      var target = legal.filter(function (m) { return m.to === i; })[0];
+      if (target) {
+        var d = document.createElement("div");
+        d.className = (piece || target.ep) ? "ring" : "dot";
+        sq.appendChild(d);
+      }
+      if (n % 8 === 0) { var c = document.createElement("span"); c.className = "coord f"; c.textContent = String(8 - (i >> 3)); sq.appendChild(c); }
+      if (n >= 56) { var c2 = document.createElement("span"); c2.className = "coord r"; c2.textContent = "abcdefgh"[i & 7]; sq.appendChild(c2); }
+      boardEl.appendChild(sq);
+    }
+    renderStatus();
+    renderMoves();
+  }
+
+  function name(c) { return c === "w" ? "White" : "Black"; }
+
+  function renderStatus() {
+    var s = "";
+    var over = gameOverText();
+    if (!mode) s = "Pick a game to start.";
+    else if (over) s = over;
+    else {
+      var st = C.status(state);
+      s = name(state.turn) + " to move" + (st.check ? " (check)" : "");
+      if (mode === "computer") s += state.turn === humanColor ? " - your move" : (thinking ? " - computer is thinking..." : "");
+      if (mode === "lan") {
+        if (!lan.blackJoined) s = "Waiting for the other player to join...";
+        else s += lan.you === state.turn ? " - your move" : " - waiting for opponent";
+      }
+    }
+    $("status").textContent = s;
+    var msg = "";
+    if (mode === "lan" && lan.drawOffer && !lan.result) {
+      msg = lan.drawOffer === lan.you ? "Draw offered. Waiting for an answer." : "Your opponent offers a draw.";
+    }
+    if (mode !== "lan" || !lan.drawOffer) { if ($("msg").dataset.keep !== "1") $("msg").textContent = ""; }
+    if (msg) $("msg").textContent = msg;
+    var isLan = mode === "lan";
+    $("btnUndo").classList.toggle("hidden", isLan || !mode);
+    $("btnDraw").classList.toggle("hidden", !isLan || !!over);
+    $("btnResign").classList.toggle("hidden", !isLan || !!over || !lan.you);
+    $("btnRematch").classList.toggle("hidden", !isLan || !over);
+    if (isLan && lan.drawOffer && lan.drawOffer !== lan.you && !lan.result) { $("btnDraw").textContent = "Accept draw"; }
+    else $("btnDraw").textContent = "Offer draw";
+  }
+
+  function renderMoves() {
+    var out = [];
+    for (var i = 0; i < sans.length; i += 2) {
+      out.push((i / 2 + 1) + ". " + sans[i] + (sans[i + 1] ? " " + sans[i + 1] : ""));
+    }
+    $("moves").innerHTML = out.map(function (x) { var d = document.createElement("div"); d.textContent = x; return d.outerHTML; }).join("");
+  }
+
+  boardEl.addEventListener("click", function (ev) {
+    var sq = ev.target.closest(".sq");
+    if (!sq || !mode) return;
+    var i = parseInt(sq.dataset.sq, 10);
+    if (!myTurn()) return;
+    var piece = state.board[i];
+    if (selected >= 0) {
+      var options = C.legalMoves(state).filter(function (m) { return m.from === selected && m.to === i; });
+      if (options.length) {
+        if (options.length > 1 && options[0].promo) { promoPending = options; $("promo").classList.remove("hidden"); return; }
+        selected = -1;
+        playMove(options[0]);
+        return;
+      }
+    }
+    if (piece && C.colorOf(piece) === state.turn) selected = (selected === i) ? -1 : i;
+    else selected = -1;
+    render();
+  });
+
+  $("promo").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b || !promoPending) return;
+    var pick = promoPending.filter(function (m) { return m.promo === b.dataset.p; })[0];
+    promoPending = null;
+    $("promo").classList.add("hidden");
+    selected = -1;
+    if (pick) playMove(pick);
+  });
+
+  function applyLocal(m) {
+    var legal = C.legalMoves(state);
+    var next = C.makeMove(state, m);
+    sans.push(C.san(state, m, next, legal));
+    history.push({ state: state, last: lastMove });
+    state = next;
+    lastMove = { from: m.from, to: m.to };
+  }
+
+  function playMove(m) {
+    if (mode === "lan") { sendMove(m); return; }
+    applyLocal(m);
+    render();
+    if (mode === "computer" && !C.status(state).over) computerMove();
+  }
+
+  function computerMove() {
+    thinking = true;
+    render();
+    setTimeout(function () {
+      var m = C.bestMove(state, level);
+      thinking = false;
+      if (m && mode === "computer") applyLocal(m);
+      render();
+    }, 60);
+  }
+
+  function startLocal(newMode) {
+    stopPolling();
+    mode = newMode;
+    state = C.parseFen(C.START); history = []; sans = []; selected = -1; lastMove = null; thinking = false;
+    level = parseInt($("level").value, 10);
+    var c = $("colorChoice").value;
+    humanColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
+    flipped = mode === "computer" && humanColor === "b";
+    $("lanInfo").classList.add("hidden");
+    $("msg").textContent = "";
+    render();
+    if (mode === "computer" && humanColor === "b") computerMove();
+  }
+
+  $("btnComputer").onclick = function () { startLocal("computer"); };
+  $("btnLocal").onclick = function () { startLocal("local"); };
+  $("btnFlip").onclick = function () { flipped = !flipped; render(); };
+  $("btnNew").onclick = function () { stopPolling(); mode = null; selected = -1; $("lanInfo").classList.add("hidden"); $("msg").textContent = ""; render(); };
+  $("btnUndo").onclick = function () {
+    if (mode === "lan" || !history.length || thinking) return;
+    var steps = (mode === "computer" && history.length >= 2 && state.turn === humanColor) ? 2 : 1;
+    while (steps-- > 0 && history.length) { var h = history.pop(); state = h.state; lastMove = h.last; sans.pop(); }
+    selected = -1;
+    render();
+  };
+
+  // ------------------------------------------------------------- LAN
+  function api(path, body) {
+    var opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+    return fetch(path, opts).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+  function saveLan() {
+    try { localStorage.setItem("piChessLan", JSON.stringify({ code: lan.code, token: lan.token })); } catch (e) {}
+  }
+  function setLan(v) {
+    lan.version = v.version;
+    lan.blackJoined = v.blackJoined;
+    lan.result = v.result;
+    lan.drawOffer = v.drawOffer;
+    if (v.you !== undefined) lan.you = v.you;
+    var changed = v.fen !== C.toFen(state);
+    if (changed) {
+      var prev = state;
+      state = C.parseFen(v.fen);
+      lastMove = null;
+    }
+    sans = v.moves.slice();
+    if (lan.you) flipped = lan.you === "b";
+    $("lanInfo").classList.remove("hidden");
+    $("lanCode").textContent = lan.code;
+    $("lanLink").textContent = location.origin + "/chess?join=" + lan.code;
+    $("youAre").textContent = lan.you ? "You are playing " + name(lan.you) + "." : "You are watching this game.";
+    render();
+  }
+  function startPolling() {
+    stopPolling();
+    lan.timer = setInterval(function () {
+      if (mode !== "lan" || !lan.code) return;
+      api("/api/chess/state?code=" + encodeURIComponent(lan.code) + "&token=" + encodeURIComponent(lan.token)).then(function (v) {
+        if (v.ok && v.version !== lan.version) setLan(v);
+        else if (!v.ok && v._status === 404) { $("msg").textContent = "This LAN game is no longer on the Pi (it may have restarted)."; stopPolling(); }
+      }).catch(function () {});
+    }, 1000);
+  }
+  function stopPolling() { if (lan.timer) { clearInterval(lan.timer); lan.timer = null; } }
+
+  function enterLan(v) {
+    mode = "lan";
+    lan.code = v.code;
+    lan.token = v.token || "";
+    state = C.parseFen(C.START); lastMove = null; selected = -1;
+    saveLan();
+    setLan(v);
+    startPolling();
+  }
+  $("btnCreate").onclick = function () {
+    api("/api/chess/create", {}).then(function (v) { if (v.ok) enterLan(v); else $("msg").textContent = v.error || "Could not create a game."; });
+  };
+  function joinCode(code, token) {
+    api("/api/chess/join", { code: code, token: token || "" }).then(function (v) {
+      if (v.ok) enterLan(v); else { $("msg").textContent = v.error || "Could not join."; $("status").textContent = v.error || "Could not join."; }
+    });
+  }
+  $("btnJoin").onclick = function () {
+    var code = $("joinCode").value.trim().toUpperCase();
+    if (code.length !== 4) { $("msg").textContent = "Enter the 4-letter game code."; return; }
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem("piChessLan") || "null"); } catch (e) {}
+    joinCode(code, saved && saved.code === code ? saved.token : "");
+  };
+  $("joinCode").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnJoin").click(); });
+
+  function sendMove(m) {
+    var legal = C.legalMoves(state);
+    var next = C.makeMove(state, m);
+    var s = C.san(state, m, next, legal);
+    var st = C.status(next);
+    api("/api/chess/move", { code: lan.code, token: lan.token, version: lan.version, fen: C.toFen(next), san: s, result: st.over ? st.result : "" })
+      .then(function (v) { if (v.fen) setLan(v); if (!v.ok && v.error) $("msg").textContent = v.error; })
+      .catch(function () { $("msg").textContent = "Could not reach the Pi. Try again."; });
+  }
+  $("btnResign").onclick = function () {
+    if (!confirm("Resign this game?")) return;
+    api("/api/chess/resign", { code: lan.code, token: lan.token }).then(function (v) { if (v.fen) setLan(v); });
+  };
+  $("btnDraw").onclick = function () {
+    var accept = lan.drawOffer && lan.drawOffer !== lan.you;
+    api("/api/chess/draw", { code: lan.code, token: lan.token, offer: accept ? "accept" : "offer" }).then(function (v) { if (v.fen) setLan(v); });
+  };
+  $("btnRematch").onclick = function () {
+    api("/api/chess/rematch", { code: lan.code, token: lan.token }).then(function (v) { if (v.fen) { saveLan(); setLan(v); saveLan(); } });
+  };
+
+  // Join link: /chess?join=CODE
+  var q = new URLSearchParams(location.search);
+  var joinParam = (q.get("join") || "").toUpperCase();
+  if (/^[A-Z0-9]{4}$/.test(joinParam)) {
+    var saved2 = null;
+    try { saved2 = JSON.parse(localStorage.getItem("piChessLan") || "null"); } catch (e) {}
+    joinCode(joinParam, saved2 && saved2.code === joinParam ? saved2.token : "");
+  }
+
+  render();
+  window.__chessDebug = function () { return { mode: mode, fen: C.toFen(state), lan: { code: lan.code, you: lan.you, version: lan.version }, status: $("status").textContent }; };
+})();
+</script>
+</body>
+</html>

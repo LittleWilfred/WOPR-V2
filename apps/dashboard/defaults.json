@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "title": "WOPR",
+  "subtitle": "Offline intelligence for this Raspberry Pi",
+  "showClock": true,
+  "showStatus": true,
+  "newTab": false,
+  "showTroubleshooting": true,
+  "theme": {
+    "name": "glass",
+    "accent": "#38bdf8",
+    "tileSize": "normal",
+    "columns": 0
+  },
+  "background": {
+    "type": "builtin",
+    "id": "aurora",
+    "file": "",
+    "color": "#0f172a",
+    "dim": 30,
+    "blur": 0
+  },
+  "links": [
+    {
+      "id": "kiwix",
+      "name": "Kiwix Library",
+      "description": "Offline Wikipedia and guides",
+      "icon": "📚",
+      "color": "#3b82f6",
+      "mode": "port",
+      "port": 8080,
+      "path": "/",
+      "url": "",
+      "statusPort": 8080
+    },
+    {
+      "id": "maps",
+      "name": "Offline Maps",
+      "description": "Offline maps with search and terrain",
+      "icon": "🗺️",
+      "color": "#22c55e",
+      "mode": "port",
+      "port": 8081,
+      "path": "/",
+      "url": "",
+      "statusPort": 8081
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent",
+      "description": "Downloads from the web UI",
+      "icon": "⬇️",
+      "color": "#0ea5e9",
+      "mode": "port",
+      "port": 8082,
+      "path": "/",
+      "url": "",
+      "statusPort": 8082
+    },
+    {
+      "id": "ai",
+      "name": "AI Chat",
+      "description": "Open WebUI with Ollama",
+      "icon": "🤖",
+      "color": "#a855f7",
+      "mode": "port",
+      "port": 3000,
+      "path": "/",
+      "url": "",
+      "statusPort": 3000
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "description": "Movies and photos",
+      "icon": "🎬",
+      "color": "#f97316",
+      "mode": "port",
+      "port": 8096,
+      "path": "/",
+      "url": "",
+      "statusPort": 8096
+    },
+    {
+      "id": "flash",
+      "name": "Flash Games & Chess",
+      "description": "Ruffle Flash games and LAN chess",
+      "icon": "🎮",
+      "color": "#eab308",
+      "mode": "port",
+      "port": 8097,
+      "path": "/",
+      "url": "",
+      "statusPort": 8097
+    }
+  ],
+  "guides": [
+    {
+      "id": "kiwix",
+      "title": "Kiwix Library (kiwix.service, port 8080)",
+      "text": "Check if it is running:\nsudo systemctl status kiwix.service --no-pager\n\nStart it:\nsudo systemctl start kiwix.service\n\nStop it:\nsudo systemctl stop kiwix.service\n\nRestart it:\nsudo systemctl restart kiwix.service\n\nSee recent log messages:\nsudo journalctl -u kiwix.service -n 50 --no-pager"
+    },
+    {
+      "id": "maps",
+      "title": "Offline Maps (offline-map.service, port 8081)",
+      "text": "Check if it is running:\nsudo systemctl status offline-map.service --no-pager\n\nStart it:\nsudo systemctl start offline-map.service\n\nStop it:\nsudo systemctl stop offline-map.service\n\nRestart it:\nsudo systemctl restart offline-map.service\n\nSee recent log messages:\nsudo journalctl -u offline-map.service -n 50 --no-pager"
+    },
+    {
+      "id": "qbittorrent",
+      "title": "qBittorrent (qbittorrent.service, port 8082)",
+      "text": "Check if it is running:\nsudo systemctl status qbittorrent --no-pager\n\nStart it:\nsudo systemctl start qbittorrent\n\nStop it:\nsudo systemctl stop qbittorrent\n\nRestart it:\nsudo systemctl restart qbittorrent\n\nSee recent log messages:\nsudo journalctl -u qbittorrent -n 50 --no-pager\n\nWeb login is stored only on the Pi, readable by root:\nsudo cat /root/qbittorrent-login.txt\n\nChange the password in the web page under Tools, Options, Web UI."
+    },
+    {
+      "id": "ai",
+      "title": "AI Chat (Open WebUI container + Ollama, port 3000)",
+      "text": "Open WebUI runs in a Docker container named open-webui.\n\nCheck if it is running:\nsudo docker ps -a --filter name=open-webui\n\nStart it:\nsudo docker start open-webui\n\nStop it:\nsudo docker stop open-webui\n\nRestart it:\nsudo docker restart open-webui\n\nSee recent log messages:\nsudo docker logs --tail 50 open-webui\n\nIf the chat page opens but answers fail, check Ollama (port 11434):\nsudo systemctl status ollama --no-pager\nsudo systemctl restart ollama\nollama list"
+    },
+    {
+      "id": "jellyfin",
+      "title": "Jellyfin (jellyfin.service, port 8096)",
+      "text": "Check if it is running:\nsudo systemctl status jellyfin --no-pager\n\nStart it:\nsudo systemctl start jellyfin\n\nStop it:\nsudo systemctl stop jellyfin\n\nRestart it:\nsudo systemctl restart jellyfin\n\nSee recent log messages:\nsudo journalctl -u jellyfin -n 80 --no-pager\n\nOpen Jellyfin with http, not https: http://<pi-ip>:8096\nIf Windows asks for a password to open the \\\\<pi-ip>\\jellyfin share, use your Pi login user and the Samba share password, not your Jellyfin login."
+    },
+    {
+      "id": "flash",
+      "title": "Flash Games & Chess (flash-games.service, port 8097)",
+      "text": "Check if it is running:\nsudo systemctl status flash-games --no-pager\n\nStart it:\nsudo systemctl start flash-games\n\nStop it:\nsudo systemctl stop flash-games\n\nRestart it:\nsudo systemctl restart flash-games\n\nSee recent log messages:\nsudo journalctl -u flash-games -n 50 --no-pager\n\nAdd .swf files you own or that are free to share:\n/srv/flash-games/games\nChess: http://<pi-ip>:8097/chess"
+    },
+    {
+      "id": "dashboard",
+      "title": "WOPR dashboard (pi-dashboard.service, port 8088)",
+      "text": "Check if it is running:\nsudo systemctl status pi-dashboard --no-pager\n\nStart it:\nsudo systemctl start pi-dashboard\n\nStop it:\nsudo systemctl stop pi-dashboard\n\nRestart it:\nsudo systemctl restart pi-dashboard\n\nSee recent log messages:\nsudo journalctl -u pi-dashboard -n 50 --no-pager\n\nSaved settings and wallpapers:\n/var/lib/pi-dashboard"
+    },
+    {
+      "id": "pi",
+      "title": "Raspberry Pi basics",
+      "text": "Show the Pi's IP address:\nhostname -I\n\nSee which ports are listening:\nsudo ss -ltnp\n\nCheck free disk space:\ndf -h /\n\nRestart the whole Pi:\nsudo reboot"
+    }
+  ]
+}
